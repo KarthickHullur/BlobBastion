@@ -1,0 +1,27 @@
+version: "1.0"
+default_role: support-agent
+
+roles:
+  support-agent:
+    description: "Customer support AI agent — redact all PII, block secrets and prompt injections."
+    allow_pii: []
+    redact_pii:
+      - EMAIL_ADDRESS
+      - PHONE_NUMBER
+      - US_SSN
+      - PERSON
+    block_on:
+      - SECRET
+      - PROMPT_INJECTION
+
+  finance-agent:
+    description: "Finance AI agent — allow email and person names, redact SSN and phone numbers, block secrets and prompt injections."
+    allow_pii:
+      - EMAIL_ADDRESS
+      - PERSON
+    redact_pii:
+      - US_SSN
+      - PHONE_NUMBER
+    block_on:
+      - SECRET
+      - PROMPT_INJECTION

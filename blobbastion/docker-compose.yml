@@ -1,0 +1,55 @@
+services:
+  vaultapp:
+    build: .
+    container_name: vaultapp-proxy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./policies:/app/policies:ro
+      - ./logs:/app/logs
+      - ./sample_data:/app/sample_data:ro
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-vaultapp-demo}
+      AZURE_CONNECTION_STRING: ${AZURE_CONNECTION_STRING:-DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;}
+      POLICY_PATH: ${POLICY_PATH:-/app/policies/default.yaml}
+      AUDIT_LOG_PATH: ${AUDIT_LOG_PATH:-/app/logs/audit.jsonl}
+    depends_on:
+      - minio
+      - azurite
+    restart: unless-stopped
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: vaultapp-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    container_name: vaultapp-azurite
+    command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
+    volumes:
+      - azurite_data:/data
+    restart: unless-stopped
+
+volumes:
+  minio_data:
+  azurite_data:
