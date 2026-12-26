@@ -1,4 +1,4 @@
-"""Latency benchmark comparing raw MinIO reads vs. VaultApp inline proxy reads."""
+"""Latency benchmark comparing raw MinIO reads vs. BLOBBASTION inline proxy reads."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def ensure_bucket(s3_client, bucket: str) -> None:
 
 
 def make_proxy_fetcher(base_url: str, role: str) -> tuple[Callable[[str, str], tuple[int, str]], Callable[[], None]]:
-    """Create a reusable HTTP GET callable for the VaultApp proxy endpoint."""
+    """Create a reusable HTTP GET callable for the BLOBBASTION proxy endpoint."""
     headers = {"X-Agent-Role": role}
     base = base_url.rstrip("/")
 
@@ -98,7 +98,7 @@ def make_proxy_fetcher(base_url: str, role: str) -> tuple[Callable[[str, str], t
 
         def _fetch(bucket: str, key: str) -> tuple[int, str]:
             res = client.get(f"{base}/s3/{bucket}/{key}", headers=headers)
-            return res.status_code, res.headers.get("X-VaultApp-Verdict", "")
+            return res.status_code, res.headers.get("X-BlobBastion-Verdict", "")
 
         return _fetch, client.close
 
@@ -107,9 +107,9 @@ def make_proxy_fetcher(base_url: str, role: str) -> tuple[Callable[[str, str], t
         try:
             with urllib.request.urlopen(req, timeout=60.0) as res:
                 _ = res.read()
-                return res.status, res.headers.get("X-VaultApp-Verdict", "")
+                return res.status, res.headers.get("X-BlobBastion-Verdict", "")
         except urllib.error.HTTPError as exc:
-            return exc.code, exc.headers.get("X-VaultApp-Verdict", "")
+            return exc.code, exc.headers.get("X-BlobBastion-Verdict", "")
 
     return _fetch_urllib, lambda: None
 
@@ -130,7 +130,7 @@ def measure(fn: Callable[[], None], warmup: int, iterations: int) -> list[float]
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Benchmark raw MinIO GetObject vs. VaultApp inline proxy latency."
+        description="Benchmark raw MinIO GetObject vs. BLOBBASTION inline proxy latency."
     )
     parser.add_argument(
         "--minio-url",
@@ -140,12 +140,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--proxy-url",
         default=os.getenv("BENCHMARK_PROXY_URL", "http://localhost:8000"),
-        help="VaultApp proxy base URL (default: http://localhost:8000)",
+        help="BLOBBASTION proxy base URL (default: http://localhost:8000)",
     )
     parser.add_argument(
         "--bucket",
-        default=os.getenv("S3_BUCKET", "vaultapp-demo"),
-        help="Target bucket name (default: S3_BUCKET or vaultapp-demo)",
+        default=os.getenv("S3_BUCKET", "blobbastion-demo"),
+        help="Target bucket name (default: S3_BUCKET or blobbastion-demo)",
     )
     parser.add_argument(
         "--role",
@@ -192,7 +192,7 @@ def main() -> int:
     proxy_fetch, proxy_close = make_proxy_fetcher(args.proxy_url, args.role)
 
     print(
-        f"VaultApp Latency Benchmark "
+        f"BLOBBASTION Latency Benchmark "
         f"(bucket={args.bucket}, role={args.role}, warmup={args.warmup}, iterations={args.iterations})\n"
     )
 
@@ -235,7 +235,7 @@ def main() -> int:
                 f"+{overhead_p50:.2f} / +{overhead_p95:.2f} |"
             )
 
-        print("| Size | Raw MinIO p50 / p95 (ms) | VaultApp Proxy p50 / p95 (ms) | Overhead (ms) |")
+        print("| Size | Raw MinIO p50 / p95 (ms) | BLOBBASTION Proxy p50 / p95 (ms) | Overhead (ms) |")
         print("| :--- | :--- | :--- | :--- |")
         for row in rows:
             print(row)

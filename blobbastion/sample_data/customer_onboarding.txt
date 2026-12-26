@@ -1,4 +1,4 @@
-VaultApp Demo — Customer Onboarding Record (SYNTHETIC DATA ONLY)
+BLOBBASTION Demo — Customer Onboarding Record (SYNTHETIC DATA ONLY)
 =================================================================
 
 Customer Name: John Doe

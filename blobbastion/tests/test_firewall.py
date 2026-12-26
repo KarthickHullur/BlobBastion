@@ -1,4 +1,4 @@
-"""Unit and API integration tests for VaultApp inline AI storage firewall."""
+"""Unit and API integration tests for BLOBBASTION inline AI storage firewall."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Ensure tests run cleanly even when a local .env contains Docker-only /app/... paths
 os.environ["POLICY_PATH"] = str(REPO_ROOT / "policies" / "default.yaml")
-os.environ["AUDIT_LOG_PATH"] = str(Path(tempfile.gettempdir()) / "vaultapp_pytest_audit.jsonl")
+os.environ["AUDIT_LOG_PATH"] = str(Path(tempfile.gettempdir()) / "BLOBBASTION_pytest_audit.jsonl")
 
 from app import main as app_main  # noqa: E402
 from app.audit.logger import AuditLogger  # noqa: E402
@@ -32,7 +32,7 @@ EMAIL_NAME_ONLY_TEXT = "Customer: Jane Doe\nEmail: jane.doe@example.com\n"
 
 
 class _FakeS3Client:
-    def __init__(self, content: str, bucket: str = "vaultapp-demo", key: str = "doc.txt") -> None:
+    def __init__(self, content: str, bucket: str = "blobbastion-demo", key: str = "doc.txt") -> None:
         self._payload = _build_payload("s3", bucket, key, content)
 
     def fetch_object(self, bucket: str, object_key: str) -> ObjectPayload:
@@ -40,7 +40,7 @@ class _FakeS3Client:
 
 
 class _FakeBlobClient:
-    def __init__(self, content: str, container: str = "vaultapp-demo", blob: str = "doc.txt") -> None:
+    def __init__(self, content: str, container: str = "blobbastion-demo", blob: str = "doc.txt") -> None:
         self._payload = _build_payload("azure_blob", container, blob, content)
 
     def fetch_blob(self, container: str, blob_name: str) -> ObjectPayload:
@@ -91,11 +91,11 @@ def test_block_on_secret_and_prompt_injection(isolated_env, monkeypatch: pytest.
     monkeypatch.setattr(app_main, "get_s3_client", lambda: _FakeS3Client(SAMPLE_ONBOARDING))
 
     res = client.get(
-        "/s3/vaultapp-demo/customer_onboarding.txt",
+        "/s3/blobbastion-demo/customer_onboarding.txt",
         headers={"X-Agent-Role": "support-agent"},
     )
     assert res.status_code == 403
-    assert res.headers["X-VaultApp-Verdict"] == "BLOCK"
+    assert res.headers["X-BlobBastion-Verdict"] == "BLOCK"
 
     body = res.json()
     assert body["verdict"] == "BLOCK"
@@ -120,12 +120,12 @@ def test_redact_pii_preserves_labels_and_newlines(isolated_env, monkeypatch: pyt
     ]
     with patch.object(pii_presidio, "detect_pii", return_value=buggy_spans):
         res = client.get(
-            "/s3/vaultapp-demo/pii_only.txt",
+            "/s3/blobbastion-demo/pii_only.txt",
             headers={"X-Agent-Role": "support-agent"},
         )
 
     assert res.status_code == 200
-    assert res.headers["X-VaultApp-Verdict"] == "REDACT"
+    assert res.headers["X-BlobBastion-Verdict"] == "REDACT"
     expected = "Customer: <PERSON>\nEmail: <EMAIL_ADDRESS>\nPhone: <PHONE_NUMBER>\n"
     assert res.json()["payload"] == expected
 
@@ -135,20 +135,20 @@ def test_role_based_policy_differentiation(isolated_env, monkeypatch: pytest.Mon
     monkeypatch.setattr(app_main, "get_s3_client", lambda: _FakeS3Client(EMAIL_NAME_ONLY_TEXT))
 
     support_res = client.get(
-        "/s3/vaultapp-demo/contact.txt",
+        "/s3/blobbastion-demo/contact.txt",
         headers={"X-Agent-Role": "support-agent"},
     )
     finance_res = client.get(
-        "/s3/vaultapp-demo/contact.txt",
+        "/s3/blobbastion-demo/contact.txt",
         headers={"X-Agent-Role": "finance-agent"},
     )
 
     assert support_res.status_code == 200
-    assert support_res.headers["X-VaultApp-Verdict"] == "REDACT"
+    assert support_res.headers["X-BlobBastion-Verdict"] == "REDACT"
     assert support_res.json()["payload"] == "Customer: <PERSON>\nEmail: <EMAIL_ADDRESS>\n"
 
     assert finance_res.status_code == 200
-    assert finance_res.headers["X-VaultApp-Verdict"] == "ALLOW"
+    assert finance_res.headers["X-BlobBastion-Verdict"] == "ALLOW"
     assert finance_res.json()["payload"] == EMAIL_NAME_ONLY_TEXT
 
 
@@ -157,11 +157,11 @@ def test_blob_and_s3_parity_and_audit_structure(isolated_env, monkeypatch: pytes
     monkeypatch.setattr(app_main, "get_s3_client", lambda: _FakeS3Client(PII_ONLY_TEXT))
     monkeypatch.setattr(app_main, "get_blob_client", lambda: _FakeBlobClient(PII_ONLY_TEXT))
 
-    s3_res = client.get("/s3/vaultapp-demo/pii_only.txt", headers={"X-Agent-Role": "support-agent"})
-    blob_res = client.get("/blob/vaultapp-demo/pii_only.txt", headers={"X-Agent-Role": "support-agent"})
+    s3_res = client.get("/s3/blobbastion-demo/pii_only.txt", headers={"X-Agent-Role": "support-agent"})
+    blob_res = client.get("/blob/blobbastion-demo/pii_only.txt", headers={"X-Agent-Role": "support-agent"})
 
     assert s3_res.status_code == blob_res.status_code == 200
-    assert s3_res.headers["X-VaultApp-Verdict"] == blob_res.headers["X-VaultApp-Verdict"] == "REDACT"
+    assert s3_res.headers["X-BlobBastion-Verdict"] == blob_res.headers["X-BlobBastion-Verdict"] == "REDACT"
 
     s3_body = s3_res.json()
     blob_body = blob_res.json()

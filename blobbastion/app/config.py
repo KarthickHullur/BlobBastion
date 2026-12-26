@@ -25,7 +25,7 @@ DEFAULT_AZURITE_CONN_STRING = (
 class Settings:
     """Immutable application settings."""
 
-    app_name: str = "VaultApp Inline AI Storage Firewall"
+    app_name: str = "BLOBBASTION Inline AI Storage Firewall"
     app_version: str = "0.1.0"
 
     # S3 / MinIO
@@ -33,7 +33,7 @@ class Settings:
     s3_access_key: str = os.getenv("S3_ACCESS_KEY", "minioadmin")
     s3_secret_key: str = os.getenv("S3_SECRET_KEY", "minioadmin")
     s3_region: str = os.getenv("S3_REGION", "us-east-1")
-    s3_bucket: str = os.getenv("S3_BUCKET", "vaultapp-demo")
+    s3_bucket: str = os.getenv("S3_BUCKET", "blobbastion-demo")
 
     # Azure Blob / Azurite
     azure_connection_string: str = os.getenv(

@@ -1,1 +1,1 @@
-"""Structured JSONL audit logging for VaultApp."""
+"""Structured JSONL audit logging for BLOBBASTION."""

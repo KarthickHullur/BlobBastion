@@ -1,1 +1,1 @@
-"""YAML role-based policy engine for VaultApp."""
+"""YAML role-based policy engine for BLOBBASTION."""

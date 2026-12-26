@@ -1,4 +1,4 @@
-"""VaultApp FastAPI inline AI storage firewall proxy."""
+"""BLOBBASTION FastAPI inline AI storage firewall proxy."""
 
 from __future__ import annotations
 
@@ -84,9 +84,9 @@ def _process_payload(
     )
 
     headers = {
-        "X-VaultApp-Verdict": decision.verdict,
-        "X-VaultApp-Request-Id": request_id,
-        "X-VaultApp-Agent-Role": decision.agent_role,
+        "X-BlobBastion-Verdict": decision.verdict,
+        "X-BlobBastion-Request-Id": request_id,
+        "X-BlobBastion-Agent-Role": decision.agent_role,
     }
 
     if decision.verdict == "BLOCK":
@@ -98,7 +98,7 @@ def _process_payload(
                 "verdict": decision.verdict,
                 "agent_role": decision.agent_role,
                 "sha256_hash": audit_record["sha256_hash"],
-                "detail": "Object read blocked by VaultApp inline security policy.",
+                "detail": "Object read blocked by BLOBBASTION inline security policy.",
                 "findings": decision.findings,
                 "metadata": payload.metadata,
             },
