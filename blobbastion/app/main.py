@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -9,7 +10,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.audit.logger import AuditLogger
+from app.audit.logger import AuditLogger, emit_verdict_log
 from app.config import get_settings
 from app.policy.engine import PolicyEngine
 from app.proxy import ObjectPayload, StorageBackendError, StorageObjectNotFoundError
@@ -67,15 +68,18 @@ def _process_payload(
     payload: ObjectPayload,
     agent_role: str,
     response: Response,
+    request_path: str,
+    started_at: float,
 ) -> JSONResponse:
     """Evaluate payload against policy, log audit record, and build HTTP response."""
     request_id = f"req_{uuid4().hex[:12]}"
     decision = policy_engine.evaluate(payload.text, agent_role=agent_role)
+    backend = str(payload.metadata.get("backend", "unknown"))
 
     audit_record = audit_logger.log_event(
         request_id=request_id,
         agent_role=decision.agent_role,
-        storage_backend=str(payload.metadata.get("backend", "unknown")),
+        storage_backend=backend,
         bucket_or_container=str(payload.metadata.get("bucket_or_container", "")),
         object_key=str(payload.metadata.get("object_key", "")),
         raw_bytes=payload.raw_bytes,
@@ -88,6 +92,18 @@ def _process_payload(
         "X-BlobBastion-Request-Id": request_id,
         "X-BlobBastion-Agent-Role": decision.agent_role,
     }
+
+    status_code = 403 if decision.verdict == "BLOCK" else 200
+    latency_ms = (time.perf_counter() - started_at) * 1000.0
+    emit_verdict_log(
+        verdict=decision.verdict,
+        status_code=status_code,
+        backend=backend,
+        path=request_path,
+        role=decision.agent_role,
+        findings=decision.findings,
+        latency_ms=latency_ms,
+    )
 
     if decision.verdict == "BLOCK":
         return JSONResponse(
@@ -141,6 +157,7 @@ def proxy_s3_object(
     x_agent_role: str = Header(default="support-agent", alias="X-Agent-Role"),
 ) -> JSONResponse:
     """Intercept and inspect an S3 / MinIO GetObject read."""
+    started_at = time.perf_counter()
     try:
         payload = get_s3_client().fetch_object(bucket=bucket, object_key=object_key)
     except StorageObjectNotFoundError as exc:
@@ -148,7 +165,13 @@ def proxy_s3_object(
     except StorageBackendError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return _process_payload(payload=payload, agent_role=x_agent_role, response=response)
+    return _process_payload(
+        payload=payload,
+        agent_role=x_agent_role,
+        response=response,
+        request_path=f"/s3/{bucket}/{object_key}",
+        started_at=started_at,
+    )
 
 
 @app.get("/blob/{container}/{blob_name:path}", tags=["proxy"])
@@ -159,6 +182,7 @@ def proxy_azure_blob(
     x_agent_role: str = Header(default="support-agent", alias="X-Agent-Role"),
 ) -> JSONResponse:
     """Intercept and inspect an Azure Blob / Azurite read."""
+    started_at = time.perf_counter()
     try:
         payload = get_blob_client().fetch_blob(container=container, blob_name=blob_name)
     except StorageObjectNotFoundError as exc:
@@ -166,7 +190,13 @@ def proxy_azure_blob(
     except StorageBackendError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return _process_payload(payload=payload, agent_role=x_agent_role, response=response)
+    return _process_payload(
+        payload=payload,
+        agent_role=x_agent_role,
+        response=response,
+        request_path=f"/blob/{container}/{blob_name}",
+        started_at=started_at,
+    )
 
 
 @app.get("/audit", tags=["audit"])

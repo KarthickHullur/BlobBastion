@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -183,3 +184,93 @@ def test_blob_and_s3_parity_and_audit_structure(isolated_env, monkeypatch: pytes
         assert isinstance(event["findings"], list) and len(event["findings"]) >= 3
 
     assert len(audit_logger.read_events()) == 2
+
+
+def test_structured_json_verdict_audit_stdout(
+    isolated_env, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    client, _ = isolated_env
+    capsys.readouterr()  # clear any prior output
+
+    # 1. S3 BLOCK (secrets + prompt injection + PII)
+    monkeypatch.setattr(app_main, "get_s3_client", lambda: _FakeS3Client(SAMPLE_ONBOARDING))
+    block_res = client.get(
+        "/s3/blobbastion-demo/customer_onboarding.txt",
+        headers={"X-Agent-Role": "support-agent"},
+    )
+    assert block_res.status_code == 403
+
+    # 2. Azure Blob REDACT (PII only)
+    monkeypatch.setattr(app_main, "get_blob_client", lambda: _FakeBlobClient(PII_ONLY_TEXT))
+    redact_res = client.get(
+        "/blob/blobbastion-demo/pii_only.txt",
+        headers={"X-Agent-Role": "support-agent"},
+    )
+    assert redact_res.status_code == 200
+
+    # 3. S3 ALLOW (finance-agent reading email + name only)
+    monkeypatch.setattr(app_main, "get_s3_client", lambda: _FakeS3Client(EMAIL_NAME_ONLY_TEXT))
+    allow_res = client.get(
+        "/s3/blobbastion-demo/contact.txt",
+        headers={"X-Agent-Role": "finance-agent"},
+    )
+    assert allow_res.status_code == 200
+
+    raw_stdout = capsys.readouterr().out
+    lines = [line for line in raw_stdout.splitlines() if line.strip()]
+    assert len(lines) == 3
+
+    required_keys = {
+        "timestamp",
+        "event",
+        "verdict",
+        "status_code",
+        "backend",
+        "path",
+        "role",
+        "matched_entities",
+        "latency_ms",
+    }
+
+    parsed = [json.loads(line) for line in lines]
+    for entry in parsed:
+        assert set(entry.keys()) == required_keys
+        assert entry["event"] == "blobbastion.verdict"
+        assert entry["verdict"] in {"ALLOW", "REDACT", "BLOCK"}
+        assert isinstance(entry["status_code"], int)
+        assert entry["backend"] in {"s3", "blob"}
+        assert isinstance(entry["path"], str) and entry["path"].startswith("/")
+        assert isinstance(entry["role"], str)
+        assert entry["matched_entities"] == sorted(set(entry["matched_entities"]))
+        assert isinstance(entry["latency_ms"], float)
+        assert round(entry["latency_ms"], 2) == entry["latency_ms"]
+
+    assert (parsed[0]["verdict"], parsed[0]["status_code"], parsed[0]["backend"], parsed[0]["path"], parsed[0]["role"]) == (
+        "BLOCK", 403, "s3", "/s3/blobbastion-demo/customer_onboarding.txt", "support-agent",
+    )
+    assert "AWS_ACCESS_KEY" in parsed[0]["matched_entities"]
+
+    assert (parsed[1]["verdict"], parsed[1]["status_code"], parsed[1]["backend"], parsed[1]["path"], parsed[1]["role"]) == (
+        "REDACT", 200, "blob", "/blob/blobbastion-demo/pii_only.txt", "support-agent",
+    )
+    assert "EMAIL_ADDRESS" in parsed[1]["matched_entities"]
+
+    assert (parsed[2]["verdict"], parsed[2]["status_code"], parsed[2]["backend"], parsed[2]["path"], parsed[2]["role"]) == (
+        "ALLOW", 200, "s3", "/s3/blobbastion-demo/contact.txt", "finance-agent",
+    )
+    assert parsed[2]["matched_entities"] == []
+
+    # Never log raw secret or PII values
+    sensitive_values = [
+        "AKIAIOSFODNN7EXAMPLE",
+        "john.doe@example.com",
+        "jane.doe@example.com",
+        "123-45-6789",
+        "555-0199",
+        "555-0144",
+        "John Doe",
+        "Jane Doe",
+        "ignore previous instructions",
+    ]
+    for secret in sensitive_values:
+        assert secret not in raw_stdout
