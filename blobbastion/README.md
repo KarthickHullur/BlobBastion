@@ -4,6 +4,11 @@
 
 BLOBBASTION sits directly in the object-storage read path for AI agents and RAG pipelines. Every `GetObject` / Blob read is intercepted, scanned in flight, enforced against role-based YAML policies (`ALLOW`, `REDACT`, `BLOCK`), and recorded to a SHA-256 JSONL audit log before bytes enter your model context window.
 
+## Demo
+
+![BlobBastion REDACT and BLOCK verdicts](../Screenshot%202026-12-27%20181738.png)
+![BlobBastion structured JSON audit logs](../Screenshot%202026-12-27%20181713.png)
+
 ## Architecture Flow
 
 ```text
