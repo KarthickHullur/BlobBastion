@@ -65,24 +65,21 @@ curl -s http://localhost:8000/audit
 
 ## Benchmarks
 
-Measure end-to-end read latency across 10 KB, 100 KB, and 1 MB text payloads containing synthetic PII (direct MinIO `get_object` vs. BLOBBASTION inline proxy with `X-Agent-Role: support-agent`):
+Measured locally against the Dockerized stack (`http://localhost:8000`) using `scripts/bench_latency.py` (`role=support-agent`, 5 warmup runs, 50 measured runs per target). Numbers represent end-to-end proxy latency on a single local machine (including MinIO/Azurite reads, Presidio/regex/injection scanning, and verdict enforcement) and will vary with payload size, cold-start warmup, hardware, and network RTT in production.
+
+| Target | Path | p50 (ms) | p95 (ms) | avg (ms) | HTTP Statuses | Verdicts |
+| :--- | :--- | ---: | ---: | ---: | :--- | :--- |
+| `s3-clean` | `/s3/blobbastion-demo/clean_note.txt` | 16.70 | 37.95 | 19.52 | `200:50` | `REDACT:50` |
+| `s3-pii-secret` | `/s3/blobbastion-demo/customer_onboarding.txt` | 40.60 | 61.48 | 42.86 | `403:50` | `BLOCK:50` |
+| `blob-pii-secret` | `/blob/blobbastion-demo/customer_onboarding.txt` | 43.08 | 66.63 | 46.97 | `403:50` | `BLOCK:50` |
+
+> **Note on `s3-clean`:** `clean_note.txt` still triggers `REDACT` because Presidio flags synthetic `PERSON` and `EMAIL_ADDRESS` entities in it rather than returning `ALLOW`.
+
+Reproduce locally:
 
 ```bash
-python scripts/benchmark_latency.py
+python scripts/bench_latency.py --runs 50 --warmup 5
 ```
-
-Useful flags:
-- `--keep` — leave the temporary `bench_*.txt` objects in `blobbastion-demo` for inspection
-- `--warmup 10 --iterations 10` — customize warmup and measured request counts
-- `--minio-url http://localhost:9000 --proxy-url http://localhost:8000` — override endpoints
-
-Record your local results below:
-
-| Size | Raw MinIO p50 / p95 (ms) | BLOBBASTION Proxy p50 / p95 (ms) | Overhead (ms) |
-| :--- | :--- | :--- | :--- |
-| 10 KB | — / — | — / — | — / — |
-| 100 KB | — / — | — / — | — / — |
-| 1 MB | — / — | — / — | — / — |
 
 ## Roadmap
 
