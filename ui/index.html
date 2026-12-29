@@ -1,0 +1,23 @@
+﻿<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>BlobBastion Sandbox</title></head>
+<body style="font-family:system-ui;max-width:720px;margin:40px auto;padding:0 16px;">
+  <h2>BlobBastion v0.2.0 Sandbox</h2>
+  <p>Click a scenario to test inline S3 policy enforcement and JSON audit output:</p>
+  <button onclick="runTest('public_acl')">Test Public ACL (expect 403)</button>
+  <button onclick="runTest('no_auth_delete')">Test No-Auth DELETE (expect 403)</button>
+  <button onclick="runTest('auth_delete')">Test Auth DELETE (expect 200/502)</button>
+  <pre id="out" style="background:#111;color:#0f0;padding:16px;margin-top:20px;border-radius:8px;">Ready.</pre>
+  <script>
+    async function runTest(scenario) {
+      const res = await fetch('/sandbox/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenario })
+      });
+      const data = await res.json();
+      document.getElementById('out').textContent = JSON.stringify(data, null, 2);
+    }
+  </script>
+</body>
+</html>
