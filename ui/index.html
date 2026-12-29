@@ -3,34 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BlobBastion v0.2.0 — Inline S3 Security Proxy</title>
+  <title>BlobBastion v0.2.0 — S3 Security Proxy Console</title>
   <style>
     :root {
-      --bg: #09090b;
-      --surface: #111114;
-      --surface-2: #16161b;
-      --surface-hover: #1a1a20;
-      --border: #27272a;
-      --border-strong: #3f3f46;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --subtle: #71717a;
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.12);
-      --accent-bd: rgba(56, 189, 248, 0.3);
-      --allow: #10b981;
-      --allow-soft: rgba(16, 185, 129, 0.12);
-      --allow-bd: rgba(16, 185, 129, 0.35);
-      --deny: #f43f5e;
-      --deny-soft: rgba(244, 63, 94, 0.12);
-      --deny-bd: rgba(244, 63, 94, 0.38);
-      --warn: #f59e0b;
-      --warn-soft: rgba(245, 158, 11, 0.12);
-      --warn-bd: rgba(245, 158, 11, 0.35);
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+      /* AWS Management Console / Cloudscape Tokens */
+      --nav-bg: #232f3e;
+      --nav-divider: #414d5c;
+      --nav-text: #ffffff;
+      --nav-muted: #d1d5db;
+
+      --canvas: #f2f3f3;
+      --canvas-alt: #eaeded;
+      --card: #ffffff;
+      --border: #d5dbdb;
+      --border-strong: #879596;
+      --shadow: 0 1px 1px 0 rgba(0, 28, 36, 0.1), 1px 1px 1px 0 rgba(0, 28, 36, 0.06), -1px 1px 1px 0 rgba(0, 28, 36, 0.06);
+
+      --text: #16191f;
+      --text-secondary: #545b64;
+      --text-muted: #687078;
+
+      --orange: #ff9900;
+      --orange-hover: #ec7211;
+      --blue: #0073bb;
+      --blue-bright: #0972d3;
+      --blue-bg: #f1faff;
+      --blue-bd: #0073bb;
+
+      --green: #037f0c;
+      --green-bg: #f2f8f0;
+      --green-bd: #037f0c;
+
+      --red: #d13212;
+      --red-bg: #fdf3f1;
+      --red-bd: #d13212;
+
+      --warn: #8a5a00;
+      --warn-bg: #fff9e6;
+      --warn-bd: #d9a000;
+
+      --code-bg: #fafafa;
+      --font-sans: "Amazon Ember", "Helvetica Neue", Roboto, Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --radius: 10px;
-      --radius-sm: 7px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -38,289 +52,372 @@
     html, body {
       margin: 0;
       padding: 0;
-      background-color: var(--bg);
+      background: var(--canvas);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.5;
+      font-size: 13.5px;
+      line-height: 1.45;
       -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
     }
 
-    body {
-      min-height: 100vh;
-      background-image:
-        radial-gradient(ellipse 80% 40% at 50% -10%, rgba(56, 189, 248, 0.08), transparent 70%);
-    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { color: var(--blue-bright); text-decoration: underline; }
 
     button:focus-visible,
     input:focus-visible + .switch-track,
     a:focus-visible {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--blue-bright);
       outline-offset: 2px;
     }
 
-    .shell {
-      max-width: 1220px;
-      margin: 0 auto;
-      padding: 0 20px 48px;
+    /* Global Squid Ink Top Navigation Bar */
+    .global-nav {
+      background: var(--nav-bg);
+      color: var(--nav-text);
+      border-bottom: 1px solid #161e2d;
+      position: sticky;
+      top: 0;
+      z-index: 50;
     }
 
-    /* Top Header Bar */
-    .topbar {
+    .global-nav-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 8px 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px 20px;
-      padding: 16px 0;
-      margin-bottom: 24px;
-      border-bottom: 1px solid var(--border);
+      gap: 8px 16px;
+      min-height: 48px;
     }
 
-    .brand {
+    .nav-left {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
       min-width: 0;
     }
 
-    .brand-logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: linear-gradient(145deg, rgba(56, 189, 248, 0.16), rgba(16, 185, 129, 0.08));
-      border: 1px solid var(--accent-bd);
+    .nav-brand {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
+      gap: 8px;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .nav-version {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #16191f;
+      background: var(--orange);
+      padding: 1px 6px;
+      border-radius: 2px;
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--nav-divider);
       flex-shrink: 0;
     }
 
-    .brand-copy { min-width: 0; }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .brand-name {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text);
-    }
-
-    .version-pill {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--accent);
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-bd);
-      padding: 1px 7px;
-      border-radius: 999px;
-    }
-
-    .brand-sub {
-      margin: 1px 0 0;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    .topbar-status {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .pill {
+    .breadcrumb {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      font-family: var(--font-mono);
-      font-size: 11px;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--nav-muted);
+      flex-wrap: wrap;
+    }
+
+    .breadcrumb strong {
+      color: #ffffff;
       font-weight: 600;
-      letter-spacing: 0.02em;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
+    }
+
+    .nav-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      color: #f2f3f3;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--nav-divider);
+      border-radius: 2px;
+      padding: 3px 8px;
+      white-space: nowrap;
       text-decoration: none;
-      max-width: 100%;
-      transition: border-color 0.15s ease, color 0.15s ease;
     }
 
-    a.pill:hover {
-      border-color: var(--border-strong);
-      color: var(--text);
+    a.nav-chip:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      text-decoration: none;
     }
 
-    .pill-mode {
-      color: var(--accent);
-      border-color: var(--accent-bd);
-      background: var(--accent-soft);
+    .nav-chip-mode {
+      border-color: var(--orange);
+      color: #ffcf80;
     }
 
-    .status-dot {
+    .health-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--subtle);
+      background: #9ca3af;
       flex-shrink: 0;
     }
 
-    .status-dot.is-ok {
-      background: var(--allow);
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
-      animation: pulseOk 2.2s ease-out infinite;
+    .health-dot.is-ok {
+      background: #36c343;
+      animation: pulseHealth 2.2s ease-out infinite;
     }
 
-    .status-dot.is-err {
-      background: var(--deny);
+    .health-dot.is-err {
+      background: #f06e56;
     }
 
-    @keyframes pulseOk {
-      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
-      70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    @keyframes pulseHealth {
+      0% { box-shadow: 0 0 0 0 rgba(54, 195, 67, 0.6); }
+      70% { box-shadow: 0 0 0 5px rgba(54, 195, 67, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(54, 195, 67, 0); }
     }
 
-    /* Main 2-Column Console Grid */
+    /* Page Subheader */
+    .workspace {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.015em;
+    }
+
+    .page-subtitle {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .page-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Cloudscape 2-Column Console Grid */
     .console-grid {
       display: grid;
-      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.38fr);
-      gap: 18px;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+      gap: 16px;
       align-items: start;
     }
 
     .col {
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
       min-width: 0;
     }
 
-    .card {
-      background: var(--surface);
+    /* Cloudscape Cards */
+    .panel {
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
+      border-radius: 2px;
+      box-shadow: var(--shadow);
       min-width: 0;
-      transition: border-color 0.16s ease;
     }
 
-    .card-header {
+    .panel-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 18px;
+      background: #fafafa;
+      border-bottom: 1px solid var(--border);
     }
 
-    .card-title {
+    .panel-title {
       margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .panel-meta {
       font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .card-meta {
+      color: var(--text-secondary);
       font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--subtle);
     }
 
-    /* Sliding Toggle Switches */
+    .panel-body {
+      padding: 16px 18px;
+      min-width: 0;
+    }
+
+    /* Buttons (Cloudscape Style) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 2px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f2f3f3;
+      border-color: var(--text-secondary);
+      color: var(--text);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .btn-primary {
+      background: var(--orange);
+      border-color: #d67f00;
+      color: #16191f;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--orange-hover);
+      border-color: #c25b09;
+      color: #16191f;
+    }
+
+    .btn-sm {
+      font-size: 11.5px;
+      padding: 4px 10px;
+    }
+
+    .btn-sm.is-copied {
+      color: var(--green);
+      border-color: var(--green-bd);
+      background: var(--green-bg);
+    }
+
+    /* Policy Toggle Rows */
     .toggle-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
     }
 
     .toggle-row {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 12px;
-      padding: 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
+      gap: 14px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--canvas-alt);
       cursor: pointer;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .toggle-row:hover {
-      border-color: var(--border-strong);
-      background: var(--surface-hover);
-    }
+    .toggle-row:first-child { padding-top: 2px; }
+    .toggle-row:last-child { padding-bottom: 2px; border-bottom: none; }
 
     .toggle-info { min-width: 0; flex: 1; }
 
     .toggle-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
       margin-bottom: 3px;
     }
 
     .toggle-name {
       font-family: var(--font-mono);
       font-size: 12.5px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text);
       word-break: break-word;
     }
 
-    .toggle-state {
-      font-family: var(--font-mono);
-      font-size: 10px;
+    .toggle-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.05em;
       padding: 1px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--allow-bd);
-      color: var(--allow);
-      background: var(--allow-soft);
+      border-radius: 2px;
+      border: 1px solid var(--green-bd);
+      color: var(--green);
+      background: var(--green-bg);
     }
 
-    .toggle-state.is-off {
-      color: var(--subtle);
+    .toggle-badge.is-off {
+      color: var(--text-secondary);
       border-color: var(--border-strong);
-      background: transparent;
+      background: var(--canvas);
     }
 
     .toggle-desc {
       margin: 0;
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.45;
+      font-size: 12.5px;
+      color: var(--text-secondary);
     }
 
     .toggle-desc code {
       font-family: var(--font-mono);
-      font-size: 11px;
-      color: #e4e4e7;
-      background: rgba(255, 255, 255, 0.05);
+      font-size: 11.5px;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 2px;
       padding: 0 4px;
-      border-radius: 3px;
+      color: var(--text);
     }
 
+    /* Cloudscape Switch */
     .switch {
       position: relative;
       display: inline-block;
       width: 38px;
-      height: 22px;
+      height: 20px;
       flex-shrink: 0;
       margin-top: 2px;
     }
@@ -335,10 +432,9 @@
     .switch-track {
       position: absolute;
       inset: 0;
-      background: #27272a;
-      border: 1px solid #3f3f46;
+      background: #879596;
       border-radius: 999px;
-      transition: background-color 0.18s ease, border-color 0.18s ease;
+      transition: background-color 0.16s ease;
     }
 
     .switch-track::after {
@@ -349,448 +445,415 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      background: #d4d4d8;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      transition: transform 0.16s ease;
     }
 
     .switch input:checked + .switch-track {
-      background: rgba(16, 185, 129, 0.25);
-      border-color: var(--allow);
+      background: var(--blue-bright);
     }
 
     .switch input:checked + .switch-track::after {
-      transform: translateX(16px);
-      background: var(--allow);
+      transform: translateX(18px);
     }
 
-    /* Code Editor Boxes (YAML & JSON) */
-    .code-shell {
-      background: #0b0b0e;
+    /* Code Viewer (YAML & JSON) */
+    .code-box {
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
+      border-radius: 2px;
+      background: var(--code-bg);
       overflow: hidden;
     }
 
-    .code-bar {
+    .code-toolbar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 8px 12px;
-      background: #141418;
+      padding: 7px 12px;
+      background: var(--canvas);
       border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
     }
 
-    .code-filename {
+    .code-label {
       font-family: var(--font-mono);
       font-size: 11.5px;
-      color: var(--muted);
+      font-weight: 600;
+      color: var(--text-secondary);
     }
 
-    .btn-mini {
-      display: inline-flex;
+    .code-actions {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 5px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 500;
-      padding: 4px 9px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      gap: 6px;
     }
 
-    .btn-mini:hover {
-      border-color: var(--border-strong);
-      color: var(--text);
-      background: var(--surface-hover);
-    }
-
-    .btn-mini.is-copied {
-      color: var(--allow);
-      border-color: var(--allow-bd);
-      background: var(--allow-soft);
-    }
-
-    pre.code-body {
+    pre.code-content {
       margin: 0;
-      padding: 14px;
+      padding: 12px 14px;
       font-family: var(--font-mono);
-      font-size: 12.2px;
-      line-height: 1.62;
-      color: #e4e4e7;
+      font-size: 12px;
+      line-height: 1.58;
+      color: var(--text);
       overflow-x: auto;
       white-space: pre-wrap;
       word-break: break-word;
     }
 
-    .out-body {
-      min-height: 168px;
+    .out-content {
+      min-height: 150px;
     }
 
-    .fade-in {
-      animation: fadeResult 0.22s ease;
+    .fade-update {
+      animation: awsFade 0.2s ease;
     }
 
-    @keyframes fadeResult {
-      from { opacity: 0.35; transform: translateY(3px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes awsFade {
+      from { opacity: 0.45; }
+      to { opacity: 1; }
     }
 
-    /* Syntax Highlighting */
-    .tok-key { color: #38bdf8; }
-    .tok-str { color: #86efac; }
-    .tok-bool-true { color: #34d399; font-weight: 600; }
-    .tok-bool-false { color: #fb7185; font-weight: 600; }
-    .tok-num { color: #fbbf24; }
-    .tok-null { color: #a1a1aa; font-style: italic; }
-    .tok-comment { color: #71717a; font-style: italic; }
+    /* Light-theme Syntax Highlighting (AWS IAM/Console style) */
+    .tok-key { color: #005a9c; font-weight: 600; }
+    .tok-str { color: #037f0c; }
+    .tok-bool-true { color: #037f0c; font-weight: 700; }
+    .tok-bool-false { color: #d13212; font-weight: 700; }
+    .tok-num { color: #8a5a00; font-weight: 600; }
+    .tok-null { color: #687078; font-style: italic; }
+    .tok-comment { color: #687078; font-style: italic; }
 
-    /* Scenario Cards Grid */
+    /* Scenario Grid */
     .scenarios-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
 
-    .scenario-btn {
+    .scenario-card {
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 12px 14px;
+      background: #ffffff;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-      width: 100%;
-      text-align: left;
-      padding: 12px 13px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      color: var(--text);
-      font-family: var(--font-sans);
-      cursor: pointer;
+      justify-content: space-between;
+      gap: 10px;
       min-width: 0;
-      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
     }
 
-    .scenario-btn:hover:not(:disabled) {
+    .scenario-card:hover {
       border-color: var(--border-strong);
-      background: var(--surface-hover);
+      background: #fcfdfd;
     }
 
-    .scenario-btn:active:not(:disabled) {
-      transform: translateY(1px);
-    }
-
-    .scenario-btn.is-active {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.06);
-    }
-
-    .scenario-btn:disabled {
-      opacity: 0.6;
-      cursor: wait;
+    .scenario-card.is-active {
+      border-color: var(--blue-bright);
+      background: var(--blue-bg);
     }
 
     .scenario-top {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .method-badge {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.05em;
-      padding: 2px 6px;
-      border-radius: 4px;
+      padding: 1px 6px;
+      border-radius: 2px;
       border: 1px solid transparent;
     }
 
     .method-put {
-      color: var(--accent);
-      background: var(--accent-soft);
-      border-color: var(--accent-bd);
+      color: var(--blue);
+      background: var(--blue-bg);
+      border-color: #9acae9;
     }
 
     .method-delete {
-      color: #fbbf24;
-      background: var(--warn-soft);
-      border-color: var(--warn-bd);
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: #e6cb7a;
     }
 
-    .expect-badge {
+    .expect-tag {
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 2px;
+      border: 1px solid transparent;
     }
 
     .expect-deny {
-      color: #fb7185;
-      background: var(--deny-soft);
-      border-color: var(--deny-bd);
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: #f0b5a8;
     }
 
     .expect-allow {
-      color: #34d399;
-      background: var(--allow-soft);
-      border-color: var(--allow-bd);
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: #a8d5a8;
     }
 
-    .scenario-title {
-      font-size: 13px;
-      font-weight: 600;
+    .scenario-name {
+      font-size: 13.5px;
+      font-weight: 700;
       color: var(--text);
     }
 
     .scenario-path {
       font-family: var(--font-mono);
       font-size: 11px;
-      color: var(--muted);
+      color: var(--text-secondary);
+      margin-top: 2px;
       word-break: break-all;
     }
 
-    /* Request Pipeline Strip */
-    .pipeline {
+    .scenario-run-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Request Flow Strip */
+    .flow-strip {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr) auto minmax(0, 1fr);
       align-items: center;
       gap: 8px;
     }
 
-    .pipe-node {
-      padding: 11px 12px;
-      background: var(--surface-2);
+    .flow-step {
+      padding: 10px 12px;
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
+      border-radius: 2px;
+      background: #fafafa;
       min-width: 0;
-      transition: border-color 0.2s ease, background-color 0.2s ease;
     }
 
-    .pipe-kicker {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
+    .flow-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
       text-transform: uppercase;
-      color: var(--subtle);
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
     }
 
-    .pipe-label {
-      font-size: 12px;
-      font-weight: 600;
+    .flow-label {
+      font-size: 12.5px;
+      font-weight: 700;
       color: var(--text);
       margin-top: 2px;
       word-break: break-word;
     }
 
-    .pipe-sub {
+    .flow-sub {
       font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--muted);
+      font-size: 11px;
+      color: var(--text-secondary);
       margin-top: 2px;
       word-break: break-word;
     }
 
-    .pipe-arrow {
+    .flow-arrow {
       font-family: var(--font-mono);
-      font-size: 13px;
-      color: var(--subtle);
+      font-weight: 700;
+      color: var(--border-strong);
       text-align: center;
       user-select: none;
     }
 
-    .pipe-node.is-allow {
-      border-color: var(--allow-bd);
-      background: var(--allow-soft);
+    .flow-step.is-allow {
+      border-color: var(--green-bd);
+      border-left-width: 3px;
+      background: var(--green-bg);
     }
 
-    .pipe-node.is-allow .pipe-sub { color: #6ee7b7; }
+    .flow-step.is-allow .flow-sub { color: var(--green); }
 
-    .pipe-node.is-deny {
-      border-color: var(--deny-bd);
-      background: var(--deny-soft);
+    .flow-step.is-deny {
+      border-color: var(--red-bd);
+      border-left-width: 3px;
+      background: var(--red-bg);
     }
 
-    .pipe-node.is-deny .pipe-sub { color: #fda4af; }
+    .flow-step.is-deny .flow-sub { color: var(--red); }
 
-    .pipe-node.is-muted {
-      opacity: 0.45;
+    .flow-step.is-skipped {
       border-style: dashed;
+      opacity: 0.6;
+      background: var(--canvas);
     }
 
-    .pipe-node.is-err {
+    .flow-step.is-err {
       border-color: var(--warn-bd);
-      background: var(--warn-soft);
+      border-left-width: 3px;
+      background: var(--warn-bg);
     }
 
-    .pipe-arrow.is-allow { color: var(--allow); }
-    .pipe-arrow.is-deny { color: var(--deny); }
+    .flow-arrow.is-allow { color: var(--green); }
+    .flow-arrow.is-deny { color: var(--red); }
 
-    /* Audit Output Header Badges */
-    .audit-meta {
+    /* Cloudscape Inline Alert Banner */
+    .alert-banner {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 7px;
-      min-width: 0;
-    }
-
-    .audit-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 5px;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 10px 14px;
+      border-radius: 2px;
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--muted);
+      border-left-width: 4px;
+      background: var(--canvas);
+      margin-bottom: 12px;
+      font-size: 12.5px;
     }
 
-    .status-pill.is-allow {
-      color: var(--allow);
-      background: var(--allow-soft);
-      border-color: var(--allow-bd);
+    .alert-banner.is-allow {
+      background: var(--green-bg);
+      border-color: var(--green-bd);
+      color: var(--text);
     }
 
-    .status-pill.is-deny {
-      color: var(--deny);
-      background: var(--deny-soft);
-      border-color: var(--deny-bd);
+    .alert-banner.is-deny {
+      background: var(--red-bg);
+      border-color: var(--red-bd);
+      color: var(--text);
     }
 
-    .status-pill.is-err {
-      color: var(--warn);
-      background: var(--warn-soft);
+    .alert-banner.is-err {
+      background: var(--warn-bg);
       border-color: var(--warn-bd);
+      color: var(--text);
     }
 
-    .meta-chip {
+    .alert-banner.is-info {
+      background: var(--blue-bg);
+      border-color: var(--blue-bd);
+      color: var(--text);
+    }
+
+    .alert-title {
+      font-weight: 700;
       font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--muted);
+    }
+
+    .alert-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
       word-break: break-word;
     }
 
-    /* Telemetry & Recent History */
-    .telemetry-strip {
+    /* Key/Value Metrics Bar */
+    .metrics-row {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
+      padding-bottom: 14px;
       margin-bottom: 14px;
-    }
-
-    .metric-box {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
     }
 
     .metric-label {
-      font-size: 11px;
-      color: var(--muted);
+      font-size: 12px;
+      color: var(--text-secondary);
     }
 
     .metric-value {
       font-family: var(--font-mono);
-      font-size: 19px;
+      font-size: 20px;
       font-weight: 700;
       color: var(--text);
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
 
-    .metric-value.is-deny { color: var(--deny); }
-    .metric-value.is-allow { color: var(--allow); }
+    .metric-value.is-green { color: var(--green); }
+    .metric-value.is-red { color: var(--red); }
 
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 220px;
-      overflow-y: auto;
-    }
-
-    .history-empty {
-      font-size: 12.5px;
-      color: var(--subtle);
-      padding: 10px 0 2px;
-    }
-
-    .history-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    /* Recent Activity Table */
+    .table-wrap {
       width: 100%;
-      padding: 8px 10px;
+      overflow-x: auto;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--surface-2);
-      color: var(--text);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      cursor: pointer;
+      border-radius: 2px;
+    }
+
+    table.activity-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 520px;
+    }
+
+    .activity-table th {
       text-align: left;
-      flex-wrap: wrap;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      padding: 8px 10px;
+      background: #fafafa;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
-    .history-row:hover {
-      border-color: var(--border-strong);
-      background: var(--surface-hover);
+    .activity-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--canvas-alt);
+      color: var(--text);
+      white-space: nowrap;
+      vertical-align: middle;
     }
 
-    .history-row.is-selected {
-      border-color: var(--accent-bd);
-      background: var(--accent-soft);
+    .activity-table tbody tr:last-child td { border-bottom: none; }
+
+    .activity-table tbody tr.is-clickable {
+      cursor: pointer;
     }
 
-    .history-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      flex: 1;
-      flex-wrap: wrap;
+    .activity-table tbody tr.is-clickable:hover {
+      background: var(--canvas);
     }
 
-    .history-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      flex-shrink: 0;
+    .activity-table tbody tr.is-selected {
+      background: var(--blue-bg);
     }
 
-    .history-rule {
-      color: var(--muted);
-      word-break: break-word;
+    .empty-row td {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 16px;
+      white-space: normal;
     }
 
-    .footer {
-      margin-top: 28px;
-      padding-top: 16px;
+    .status-text {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+
+    .status-text.is-allow { color: var(--green); }
+    .status-text.is-deny { color: var(--red); }
+    .status-text.is-err { color: var(--warn); }
+
+    /* Footer */
+    .console-footer {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 20px 28px;
       border-top: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
@@ -798,17 +861,10 @@
       justify-content: space-between;
       gap: 8px 16px;
       font-size: 12px;
-      color: var(--subtle);
+      color: var(--text-secondary);
     }
 
-    .footer a {
-      color: var(--muted);
-      text-decoration: none;
-    }
-
-    .footer a:hover { color: var(--text); }
-
-    /* Responsive */
+    /* Responsive Breakpoints */
     @media (max-width: 960px) {
       .console-grid {
         grid-template-columns: 1fr;
@@ -816,261 +872,318 @@
     }
 
     @media (max-width: 640px) {
-      .shell { padding: 0 14px 36px; }
-      .card { padding: 14px; }
+      .global-nav-inner { padding: 8px 14px; }
+      .nav-divider { display: none; }
+      .workspace { padding: 14px 14px 32px; }
+      .panel-header, .panel-body { padding: 12px 14px; }
       .scenarios-grid { grid-template-columns: 1fr; }
-      .pipeline {
+      .flow-strip {
         grid-template-columns: 1fr;
         gap: 6px;
       }
-      .pipe-arrow {
+      .flow-arrow {
         transform: rotate(90deg);
         line-height: 1;
       }
-      .telemetry-strip {
-        gap: 8px;
-      }
-      .metric-box { padding: 9px 10px; }
-      .metric-value { font-size: 16px; }
+      .metrics-row { gap: 8px; }
+      .metric-value { font-size: 17px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .status-dot.is-ok, .fade-in { animation: none; }
-      .switch-track, .switch-track::after, .scenario-btn, .toggle-row { transition: none; }
+      .health-dot.is-ok, .fade-update { animation: none; }
+      .switch-track, .switch-track::after, .btn, .scenario-card { transition: none; }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <!-- Top Header Bar -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2.5L4.5 5.6V11.3C4.5 16.05 7.7 20.42 12 21.8C16.3 20.42 19.5 16.05 19.5 11.3V5.6L12 2.5Z" stroke="#38bdf8" stroke-width="1.75" stroke-linejoin="round"/>
-            <path d="M12 7.5L8.6 15.8H10.4L12 11.8L13.6 15.8H15.4L12 7.5Z" fill="#fafafa"/>
+  <!-- Global Squid Ink Navigation Bar -->
+  <header class="global-nav">
+    <div class="global-nav-inner">
+      <div class="nav-left">
+        <div class="nav-brand">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2.2L4.2 5.4V11.2C4.2 16.05 7.55 20.5 12 21.9C16.45 20.5 19.8 16.05 19.8 11.2V5.4L12 2.2Z" fill="#ff9900" fill-opacity="0.18" stroke="#ff9900" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M12 7L8.4 15.6H10.3L12 11.4L13.7 15.6H15.6L12 7Z" fill="#ffffff"/>
           </svg>
+          <span>BlobBastion</span>
+          <span class="nav-version">v0.2.0</span>
         </div>
-        <div class="brand-copy">
-          <div class="brand-row">
-            <h1 class="brand-name">BlobBastion</h1>
-            <span class="version-pill">v0.2.0</span>
-          </div>
-          <p class="brand-sub">Inline S3 Security Proxy</p>
-        </div>
+        <span class="nav-divider" aria-hidden="true"></span>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <span>S3 Security Proxy</span>
+          <span aria-hidden="true">&gt;</span>
+          <strong>Policy Sandbox</strong>
+        </nav>
       </div>
 
-      <div class="topbar-status">
-        <span class="pill pill-mode">MODE: ENFORCE &middot; MOCK UPSTREAM</span>
-        <a class="pill" href="/healthz" target="_blank" rel="noopener" id="health-pill" title="Open /healthz">
-          <span class="status-dot" id="health-dot" aria-hidden="true"></span>
-          <span id="health-text">/healthz checking&hellip;</span>
+      <div class="nav-right">
+        <a class="nav-chip" href="/healthz" target="_blank" rel="noopener" title="Inspect /healthz endpoint">
+          <span class="health-dot" id="health-dot" aria-hidden="true"></span>
+          <span id="health-text">Checking /healthz&hellip;</span>
         </a>
+        <span class="nav-chip">Region: mock-upstream-1</span>
+        <span class="nav-chip nav-chip-mode">Mode: ENFORCE</span>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <!-- Main 2-Column Layout -->
-    <main class="console-grid">
-      <!-- Left Column: Policy Engine -->
+  <main class="workspace">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">S3 Security Proxy Policy Sandbox</h1>
+        <p class="page-subtitle">Configure inline bucket policy rules, simulate S3 requests, and inspect structured JSON audit verdicts.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn" href="/healthz" target="_blank" rel="noopener">View /healthz</a>
+        <a class="btn" href="https://github.com/KarthickHullur/BlobBastion" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </div>
+
+    <div class="console-grid">
+      <!-- Left Panel: Policy Configuration & YAML -->
       <div class="col">
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Policy Engine</h2>
-            <span class="card-meta">3 inline rules</span>
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Policy Configuration</h2>
+            <span class="panel-meta">3 inline rules</span>
           </div>
-
-          <div class="toggle-list">
-            <label class="toggle-row" for="toggle-block_public_acl">
-              <div class="toggle-info">
-                <div class="toggle-head">
-                  <span class="toggle-name">block_public_acl</span>
-                  <span class="toggle-state" id="state-block_public_acl">ON</span>
+          <div class="panel-body">
+            <div class="toggle-list">
+              <label class="toggle-row" for="toggle-block_public_acl">
+                <div class="toggle-info">
+                  <div class="toggle-head">
+                    <span class="toggle-name">block_public_acl</span>
+                    <span class="toggle-badge" id="state-block_public_acl">Enabled</span>
+                  </div>
+                  <p class="toggle-desc">Blocks requests with <code>x-amz-acl</code> containing <code>public</code> (e.g., <code>public-read</code>).</p>
                 </div>
-                <p class="toggle-desc">Blocks requests where <code>x-amz-acl</code> contains <code>public</code> (e.g., <code>public-read</code>).</p>
-              </div>
-              <span class="switch">
-                <input type="checkbox" id="toggle-block_public_acl" role="switch" checked>
-                <span class="switch-track"></span>
-              </span>
-            </label>
+                <span class="switch">
+                  <input type="checkbox" id="toggle-block_public_acl" role="switch" checked>
+                  <span class="switch-track"></span>
+                </span>
+              </label>
 
-            <label class="toggle-row" for="toggle-require_auth_on_delete">
-              <div class="toggle-info">
-                <div class="toggle-head">
-                  <span class="toggle-name">require_auth_on_delete</span>
-                  <span class="toggle-state" id="state-require_auth_on_delete">ON</span>
+              <label class="toggle-row" for="toggle-require_auth_on_delete">
+                <div class="toggle-info">
+                  <div class="toggle-head">
+                    <span class="toggle-name">require_auth_on_delete</span>
+                    <span class="toggle-badge" id="state-require_auth_on_delete">Enabled</span>
+                  </div>
+                  <p class="toggle-desc">Requires a non-empty <code>Authorization</code> header on every <code>DELETE</code> request.</p>
                 </div>
-                <p class="toggle-desc">Requires a non-empty <code>Authorization</code> header on all <code>DELETE</code> operations.</p>
-              </div>
-              <span class="switch">
-                <input type="checkbox" id="toggle-require_auth_on_delete" role="switch" checked>
-                <span class="switch-track"></span>
-              </span>
-            </label>
+                <span class="switch">
+                  <input type="checkbox" id="toggle-require_auth_on_delete" role="switch" checked>
+                  <span class="switch-track"></span>
+                </span>
+              </label>
 
-            <label class="toggle-row" for="toggle-block_ransomware_ext">
-              <div class="toggle-info">
-                <div class="toggle-head">
-                  <span class="toggle-name">block_ransomware_ext</span>
-                  <span class="toggle-state" id="state-block_ransomware_ext">ON</span>
+              <label class="toggle-row" for="toggle-block_ransomware_ext">
+                <div class="toggle-info">
+                  <div class="toggle-head">
+                    <span class="toggle-name">block_ransomware_ext</span>
+                    <span class="toggle-badge" id="state-block_ransomware_ext">Enabled</span>
+                  </div>
+                  <p class="toggle-desc">Blocks <code>PUT</code> uploads ending in <code>.lockbit</code>, <code>.encrypted</code>, <code>.akira</code>, or <code>.blackcat</code>.</p>
                 </div>
-                <p class="toggle-desc">Denies <code>PUT</code> uploads ending in <code>.lockbit</code>, <code>.encrypted</code>, <code>.akira</code>, or <code>.blackcat</code>.</p>
-              </div>
-              <span class="switch">
-                <input type="checkbox" id="toggle-block_ransomware_ext" role="switch" checked>
-                <span class="switch-track"></span>
-              </span>
-            </label>
+                <span class="switch">
+                  <input type="checkbox" id="toggle-block_ransomware_ext" role="switch" checked>
+                  <span class="switch-track"></span>
+                </span>
+              </label>
+            </div>
           </div>
         </section>
 
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Live YAML Policy Preview</h2>
-            <span class="card-meta">dynamic snapshot</span>
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Live YAML Policy Preview</h2>
+            <span class="panel-meta">active policy</span>
           </div>
-          <div class="code-shell">
-            <div class="code-bar">
-              <span class="code-filename">policies/active.yaml</span>
-              <button type="button" class="btn-mini" id="copy-yaml-btn">Copy YAML</button>
+          <div class="panel-body">
+            <div class="code-box">
+              <div class="code-toolbar">
+                <span class="code-label">policies/sandbox-policy.yaml</span>
+                <button type="button" class="btn btn-sm" id="copy-yaml-btn">Copy policy</button>
+              </div>
+              <pre class="code-content" id="yaml-preview"></pre>
             </div>
-            <pre class="code-body" id="yaml-preview"></pre>
           </div>
         </section>
       </div>
 
-      <!-- Right Column: Test Runner & Audit Inspector -->
+      <!-- Right Panel: Request Simulator & Audit Log -->
       <div class="col">
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Test Scenarios</h2>
-            <span class="card-meta">POST /sandbox/run</span>
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Request Simulator</h2>
+            <span class="panel-meta">POST /sandbox/run</span>
           </div>
-          <div class="scenarios-grid" id="scenarios-grid">
-            <button type="button" class="scenario-btn" data-scenario="public_acl">
-              <div class="scenario-top">
-                <span class="method-badge method-put">PUT</span>
-                <span class="expect-badge expect-deny" id="expect-public_acl">EXPECT 403</span>
-              </div>
-              <span class="scenario-title">Test Public ACL</span>
-              <span class="scenario-path">/prod-assets/report.pdf</span>
-            </button>
+          <div class="panel-body">
+            <div class="scenarios-grid">
+              <article class="scenario-card" data-card="public_acl">
+                <div>
+                  <div class="scenario-top">
+                    <span class="method-badge method-put">PUT</span>
+                    <span class="expect-tag expect-deny" id="expect-public_acl">403 Deny</span>
+                  </div>
+                  <div class="scenario-name" style="margin-top:8px;">Test Public ACL</div>
+                  <div class="scenario-path">/prod-assets/report.pdf</div>
+                </div>
+                <div class="scenario-run-row">
+                  <button type="button" class="btn btn-sm btn-primary" data-scenario="public_acl">Run scenario</button>
+                </div>
+              </article>
 
-            <button type="button" class="scenario-btn" data-scenario="no_auth_delete">
-              <div class="scenario-top">
-                <span class="method-badge method-delete">DELETE</span>
-                <span class="expect-badge expect-deny" id="expect-no_auth_delete">EXPECT 403</span>
-              </div>
-              <span class="scenario-title">Test No-Auth DELETE</span>
-              <span class="scenario-path">/prod-assets/backups/db.dump</span>
-            </button>
+              <article class="scenario-card" data-card="no_auth_delete">
+                <div>
+                  <div class="scenario-top">
+                    <span class="method-badge method-delete">DELETE</span>
+                    <span class="expect-tag expect-deny" id="expect-no_auth_delete">403 Deny</span>
+                  </div>
+                  <div class="scenario-name" style="margin-top:8px;">Test No-Auth DELETE</div>
+                  <div class="scenario-path">/prod-assets/backups/db.dump</div>
+                </div>
+                <div class="scenario-run-row">
+                  <button type="button" class="btn btn-sm btn-primary" data-scenario="no_auth_delete">Run scenario</button>
+                </div>
+              </article>
 
-            <button type="button" class="scenario-btn" data-scenario="ransomware_put">
-              <div class="scenario-top">
-                <span class="method-badge method-put">PUT</span>
-                <span class="expect-badge expect-deny" id="expect-ransomware_put">EXPECT 403</span>
-              </div>
-              <span class="scenario-title">Test Ransomware PUT (.lockbit)</span>
-              <span class="scenario-path">/prod-assets/finance.xlsx.lockbit</span>
-            </button>
+              <article class="scenario-card" data-card="ransomware_put">
+                <div>
+                  <div class="scenario-top">
+                    <span class="method-badge method-put">PUT</span>
+                    <span class="expect-tag expect-deny" id="expect-ransomware_put">403 Deny</span>
+                  </div>
+                  <div class="scenario-name" style="margin-top:8px;">Test Ransomware PUT (.lockbit)</div>
+                  <div class="scenario-path">/prod-assets/finance.xlsx.lockbit</div>
+                </div>
+                <div class="scenario-run-row">
+                  <button type="button" class="btn btn-sm btn-primary" data-scenario="ransomware_put">Run scenario</button>
+                </div>
+              </article>
 
-            <button type="button" class="scenario-btn" data-scenario="auth_delete">
-              <div class="scenario-top">
-                <span class="method-badge method-delete">DELETE</span>
-                <span class="expect-badge expect-allow" id="expect-auth_delete">EXPECT 200</span>
-              </div>
-              <span class="scenario-title">Test Auth DELETE</span>
-              <span class="scenario-path">/prod-assets/tmp/old.log</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- Live Request Pipeline Strip -->
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Request Pipeline</h2>
-            <span class="card-meta" id="pipe-latency">idle</span>
-          </div>
-          <div class="pipeline" aria-label="Request enforcement pipeline">
-            <div class="pipe-node" id="pipe-client">
-              <div class="pipe-kicker">Source</div>
-              <div class="pipe-label">Client</div>
-              <div class="pipe-sub" id="pipe-client-sub">awaiting request</div>
-            </div>
-            <div class="pipe-arrow" id="pipe-arrow-1" aria-hidden="true">&rarr;</div>
-            <div class="pipe-node" id="pipe-proxy">
-              <div class="pipe-kicker">Inline Guard</div>
-              <div class="pipe-label">BlobBastion Policy Engine</div>
-              <div class="pipe-sub" id="pipe-proxy-sub">rules active</div>
-            </div>
-            <div class="pipe-arrow" id="pipe-arrow-2" aria-hidden="true">&rarr;</div>
-            <div class="pipe-node" id="pipe-upstream">
-              <div class="pipe-kicker">Target</div>
-              <div class="pipe-label">Upstream S3 / Mock</div>
-              <div class="pipe-sub" id="pipe-upstream-sub">standby</div>
+              <article class="scenario-card" data-card="auth_delete">
+                <div>
+                  <div class="scenario-top">
+                    <span class="method-badge method-delete">DELETE</span>
+                    <span class="expect-tag expect-allow" id="expect-auth_delete">200 Allow</span>
+                  </div>
+                  <div class="scenario-name" style="margin-top:8px;">Test Auth DELETE</div>
+                  <div class="scenario-path">/prod-assets/tmp/old.log</div>
+                </div>
+                <div class="scenario-run-row">
+                  <button type="button" class="btn btn-sm" data-scenario="auth_delete">Run scenario</button>
+                </div>
+              </article>
             </div>
           </div>
         </section>
 
-        <!-- Audit Output Panel -->
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Audit Inspector</h2>
-            <span class="card-meta" id="audit-rule-meta">rule: —</span>
+        <!-- Request Flow Strip -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Request Flow</h2>
+            <span class="panel-meta" id="flow-latency">Standby</span>
           </div>
-
-          <div class="code-shell">
-            <div class="code-bar">
-              <div class="audit-meta">
-                <span class="status-pill" id="http-status-pill">READY</span>
-                <span class="status-pill" id="decision-pill">IDLE</span>
-                <span class="meta-chip" id="latency-chip">— ms</span>
+          <div class="panel-body">
+            <div class="flow-strip" aria-label="Inline request flow">
+              <div class="flow-step" id="flow-client">
+                <div class="flow-kicker">Step 1</div>
+                <div class="flow-label">Client</div>
+                <div class="flow-sub" id="flow-client-sub">Awaiting request</div>
               </div>
-              <div class="audit-actions">
-                <button type="button" class="btn-mini" id="copy-json-btn">Copy JSON</button>
-                <button type="button" class="btn-mini" id="copy-curl-btn">Copy cURL</button>
+              <div class="flow-arrow" id="flow-arrow-1" aria-hidden="true">&rarr;</div>
+              <div class="flow-step" id="flow-proxy">
+                <div class="flow-kicker">Step 2</div>
+                <div class="flow-label">BlobBastion Proxy</div>
+                <div class="flow-sub" id="flow-proxy-sub">Policy enforced</div>
+              </div>
+              <div class="flow-arrow" id="flow-arrow-2" aria-hidden="true">&rarr;</div>
+              <div class="flow-step" id="flow-upstream">
+                <div class="flow-kicker">Step 3</div>
+                <div class="flow-label">S3 / Mock Upstream</div>
+                <div class="flow-sub" id="flow-upstream-sub">Ready</div>
               </div>
             </div>
-            <pre class="code-body out-body" id="out">Select any scenario above to inspect live policy enforcement and structured JSON audit output.</pre>
           </div>
         </section>
 
-        <!-- Session Telemetry & Recent Requests -->
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">Session Telemetry</h2>
-            <span class="card-meta">last 8 requests</span>
+        <!-- Audit Inspector Panel -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Audit Inspector</h2>
+            <span class="panel-meta" id="inspector-rule">rule: &mdash;</span>
           </div>
-          <div class="telemetry-strip">
-            <div class="metric-box">
-              <div class="metric-label">Total Requests</div>
-              <div class="metric-value" id="metric-total">0</div>
+          <div class="panel-body">
+            <div class="alert-banner is-info" id="audit-alert">
+              <span class="alert-title" id="alert-title">Ready &mdash; select a scenario above.</span>
+              <span class="alert-meta" id="alert-meta">Latency: &mdash; ms</span>
             </div>
-            <div class="metric-box">
-              <div class="metric-label">Blocked</div>
-              <div class="metric-value is-deny" id="metric-blocked">0</div>
-            </div>
-            <div class="metric-box">
-              <div class="metric-label">Allowed</div>
-              <div class="metric-value is-allow" id="metric-allowed">0</div>
+
+            <div class="code-box">
+              <div class="code-toolbar">
+                <span class="code-label">audit-event.json</span>
+                <div class="code-actions">
+                  <button type="button" class="btn btn-sm" id="copy-json-btn">Copy JSON</button>
+                  <button type="button" class="btn btn-sm" id="copy-curl-btn">Copy cURL</button>
+                </div>
+              </div>
+              <pre class="code-content out-content" id="out">No audit event recorded yet. Click "Run scenario" above to inspect live policy enforcement output.</pre>
             </div>
           </div>
-          <div class="history-list" id="history-list">
-            <div class="history-empty">No requests executed in this session yet.</div>
+        </section>
+
+        <!-- Session Metrics & Recent Activity Table -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Session Metrics &amp; Recent Activity</h2>
+            <span class="panel-meta">Last 8 runs</span>
+          </div>
+          <div class="panel-body">
+            <div class="metrics-row">
+              <div>
+                <div class="metric-label">Total Requests</div>
+                <div class="metric-value" id="metric-total">0</div>
+              </div>
+              <div>
+                <div class="metric-label">Blocked (403)</div>
+                <div class="metric-value is-red" id="metric-blocked">0</div>
+              </div>
+              <div>
+                <div class="metric-label">Allowed (200)</div>
+                <div class="metric-value is-green" id="metric-allowed">0</div>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="activity-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Scenario</th>
+                    <th>Method</th>
+                    <th>Rule</th>
+                    <th>Status</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="activity-tbody">
+                  <tr class="empty-row">
+                    <td colspan="6">No requests run in this session yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </div>
-    </main>
+    </div>
+  </main>
 
-    <footer class="footer">
-      <span>BlobBastion v0.2.0 &middot; Rust / Axum Inline S3 Security Proxy</span>
-      <span>
-        <a href="/healthz" target="_blank" rel="noopener">/healthz</a>
-        &nbsp;&middot;&nbsp;
-        <a href="https://github.com/KarthickHullur/BlobBastion" target="_blank" rel="noopener">GitHub</a>
-      </span>
-    </footer>
-  </div>
+  <footer class="console-footer">
+    <span>BlobBastion v0.2.0 &middot; Inline S3 Security Proxy (Rust / Axum)</span>
+    <span>MOCK_UPSTREAM=true &middot; <a href="/healthz" target="_blank" rel="noopener">/healthz</a></span>
+  </footer>
 
   <script>
     (() => {
@@ -1083,30 +1196,10 @@
       ];
 
       const SCENARIOS = {
-        public_acl: {
-          label: 'Test Public ACL',
-          method: 'PUT',
-          path: '/prod-assets/report.pdf',
-          ruleKey: 'block_public_acl'
-        },
-        no_auth_delete: {
-          label: 'Test No-Auth DELETE',
-          method: 'DELETE',
-          path: '/prod-assets/backups/db.dump',
-          ruleKey: 'require_auth_on_delete'
-        },
-        ransomware_put: {
-          label: 'Test Ransomware PUT (.lockbit)',
-          method: 'PUT',
-          path: '/prod-assets/finance.xlsx.lockbit',
-          ruleKey: 'block_ransomware_ext'
-        },
-        auth_delete: {
-          label: 'Test Auth DELETE',
-          method: 'DELETE',
-          path: '/prod-assets/tmp/old.log',
-          ruleKey: null
-        }
+        public_acl: { method: 'PUT', path: '/prod-assets/report.pdf', ruleKey: 'block_public_acl' },
+        no_auth_delete: { method: 'DELETE', path: '/prod-assets/backups/db.dump', ruleKey: 'require_auth_on_delete' },
+        ransomware_put: { method: 'PUT', path: '/prod-assets/finance.xlsx.lockbit', ruleKey: 'block_ransomware_ext' },
+        auth_delete: { method: 'DELETE', path: '/prod-assets/tmp/old.log', ruleKey: null }
       };
 
       const state = {
@@ -1115,13 +1208,13 @@
         allowed: 0,
         history: [],
         selectedId: null,
+        rawYaml: '',
         lastJsonText: '',
-        lastCurlText: '',
-        rawYaml: ''
+        lastCurlText: ''
       };
 
-      function escHtml(str) {
-        return String(str)
+      function escHtml(value) {
+        return String(value)
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
@@ -1153,15 +1246,9 @@
               const key = escHtml(kvMatch[1]);
               const sep = escHtml(kvMatch[2]);
               const val = kvMatch[3];
-              if (val === 'true') {
-                return `<span class="tok-key">${key}</span>${sep}<span class="tok-bool-true">true</span>`;
-              }
-              if (val === 'false') {
-                return `<span class="tok-key">${key}</span>${sep}<span class="tok-bool-false">false</span>`;
-              }
-              if (/^".*"$/.test(val)) {
-                return `<span class="tok-key">${key}</span>${sep}<span class="tok-str">${escHtml(val)}</span>`;
-              }
+              if (val === 'true') return `<span class="tok-key">${key}</span>${sep}<span class="tok-bool-true">true</span>`;
+              if (val === 'false') return `<span class="tok-key">${key}</span>${sep}<span class="tok-bool-false">false</span>`;
+              if (/^".*"$/.test(val)) return `<span class="tok-key">${key}</span>${sep}<span class="tok-str">${escHtml(val)}</span>`;
               return `<span class="tok-key">${key}</span>${sep}${escHtml(val)}`;
             }
             return escHtml(line);
@@ -1170,16 +1257,14 @@
       }
 
       function highlightJson(obj) {
-        const pretty = JSON.stringify(obj, null, 2);
-        const escaped = escHtml(pretty);
+        const escaped = escHtml(JSON.stringify(obj, null, 2));
         return escaped.replace(
           /(&quot;(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\&])*?&quot;(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
           (match) => {
             if (/^&quot;/.test(match)) {
-              if (/:$/.test(match)) {
-                return `<span class="tok-key">${match}</span>`;
-              }
-              return `<span class="tok-str">${match}</span>`;
+              return /:$/.test(match)
+                ? `<span class="tok-key">${match}</span>`
+                : `<span class="tok-str">${match}</span>`;
             }
             if (match === 'true') return '<span class="tok-bool-true">true</span>';
             if (match === 'false') return '<span class="tok-bool-false">false</span>';
@@ -1189,27 +1274,31 @@
         );
       }
 
-      function renderPolicyUI() {
+      function renderPolicy() {
         const p = getPolicy();
-
         for (const key of POLICY_KEYS) {
           const badge = document.getElementById('state-' + key);
           if (badge) {
-            badge.textContent = p[key] ? 'ON' : 'OFF';
-            badge.className = 'toggle-state' + (p[key] ? '' : ' is-off');
+            badge.textContent = p[key] ? 'Enabled' : 'Disabled';
+            badge.className = 'toggle-badge' + (p[key] ? '' : ' is-off');
           }
         }
 
         for (const [scenarioKey, cfg] of Object.entries(SCENARIOS)) {
           const expectEl = document.getElementById('expect-' + scenarioKey);
-          if (!expectEl) continue;
+          const btn = document.querySelector(`button[data-scenario="${scenarioKey}"]`);
           const willBlock = cfg.ruleKey ? Boolean(p[cfg.ruleKey]) : false;
-          expectEl.textContent = willBlock ? 'EXPECT 403' : 'EXPECT 200';
-          expectEl.className = 'expect-badge ' + (willBlock ? 'expect-deny' : 'expect-allow');
+          if (expectEl) {
+            expectEl.textContent = willBlock ? '403 Deny' : '200 Allow';
+            expectEl.className = 'expect-tag ' + (willBlock ? 'expect-deny' : 'expect-allow');
+          }
+          if (btn) {
+            btn.classList.toggle('btn-primary', willBlock);
+          }
         }
 
         const lines = [
-          '# Active inline enforcement policy',
+          '# BlobBastion inline S3 security policy',
           'version: "0.2.0"',
           'mode: ENFORCE',
           'upstream: MOCK',
@@ -1227,74 +1316,68 @@
         document.getElementById('yaml-preview').innerHTML = highlightYaml(state.rawYaml);
       }
 
-      function buildCurlCommand(scenario, policy) {
-        const payload = JSON.stringify({ scenario, policy });
-        const safePayload = payload.replace(/'/g, "'\\''");
-        return `curl -i -X POST ${window.location.origin}/sandbox/run -H "Content-Type: application/json" -d '${safePayload}'`;
+      function buildCurl(scenario, policy) {
+        const body = JSON.stringify({ scenario, policy }).replace(/'/g, "'\\''");
+        return `curl -i -X POST ${window.location.origin}/sandbox/run -H "Content-Type: application/json" -d '${body}'`;
       }
 
-      function setPipeline(kind, { method, path, rule, latencyMs }) {
-        const clientNode = document.getElementById('pipe-client');
-        const proxyNode = document.getElementById('pipe-proxy');
-        const upstreamNode = document.getElementById('pipe-upstream');
-        const arrow1 = document.getElementById('pipe-arrow-1');
-        const arrow2 = document.getElementById('pipe-arrow-2');
-        const clientSub = document.getElementById('pipe-client-sub');
-        const proxySub = document.getElementById('pipe-proxy-sub');
-        const upstreamSub = document.getElementById('pipe-upstream-sub');
-        const pipeLatency = document.getElementById('pipe-latency');
+      function updateFlow(kind, entry) {
+        const c = document.getElementById('flow-client');
+        const p = document.getElementById('flow-proxy');
+        const u = document.getElementById('flow-upstream');
+        const a1 = document.getElementById('flow-arrow-1');
+        const a2 = document.getElementById('flow-arrow-2');
+        const cSub = document.getElementById('flow-client-sub');
+        const pSub = document.getElementById('flow-proxy-sub');
+        const uSub = document.getElementById('flow-upstream-sub');
+        const lat = document.getElementById('flow-latency');
 
-        clientNode.className = 'pipe-node';
-        proxyNode.className = 'pipe-node';
-        upstreamNode.className = 'pipe-node';
-        arrow1.className = 'pipe-arrow';
-        arrow2.className = 'pipe-arrow';
+        c.className = 'flow-step';
+        p.className = 'flow-step';
+        u.className = 'flow-step';
+        a1.className = 'flow-arrow';
+        a2.className = 'flow-arrow';
 
-        clientSub.textContent = method && path ? `${method} ${path.split('/').pop()}` : 'request sent';
-        pipeLatency.textContent = typeof latencyMs === 'number' ? `${latencyMs} ms` : 'error';
+        cSub.textContent = entry.method ? `${entry.method} ${entry.scenario}` : entry.scenario;
+        lat.textContent = typeof entry.latencyMs === 'number' ? `${entry.latencyMs} ms` : 'Error';
 
         if (kind === 'allow') {
-          clientNode.classList.add('is-allow');
-          proxyNode.classList.add('is-allow');
-          upstreamNode.classList.add('is-allow');
-          arrow1.classList.add('is-allow');
-          arrow2.classList.add('is-allow');
-          proxySub.textContent = 'allowed';
-          upstreamSub.textContent = '200 mock ok';
+          c.classList.add('is-allow');
+          p.classList.add('is-allow');
+          u.classList.add('is-allow');
+          a1.classList.add('is-allow');
+          a2.classList.add('is-allow');
+          pSub.textContent = 'Allowed';
+          uSub.textContent = `${entry.status} ${entry.decision}`;
         } else if (kind === 'deny') {
-          clientNode.classList.add('is-deny');
-          proxyNode.classList.add('is-deny');
-          upstreamNode.classList.add('is-muted');
-          arrow1.classList.add('is-deny');
-          proxySub.textContent = rule ? `blocked (${rule})` : 'blocked (403)';
-          upstreamSub.textContent = 'never reached';
+          c.classList.add('is-deny');
+          p.classList.add('is-deny');
+          u.classList.add('is-skipped');
+          a1.classList.add('is-deny');
+          pSub.textContent = `${entry.status} DENY`;
+          uSub.textContent = 'Blocked (not reached)';
         } else {
-          clientNode.classList.add('is-err');
-          proxyNode.classList.add('is-err');
-          upstreamNode.classList.add('is-muted');
-          proxySub.textContent = 'request error';
-          upstreamSub.textContent = 'unreachable';
+          c.classList.add('is-err');
+          p.classList.add('is-err');
+          u.classList.add('is-skipped');
+          pSub.textContent = 'Request failed';
+          uSub.textContent = 'Unreachable';
         }
       }
 
-      function renderAuditEntry(entry) {
-        const httpPill = document.getElementById('http-status-pill');
-        const decisionPill = document.getElementById('decision-pill');
-        const latencyChip = document.getElementById('latency-chip');
-        const ruleMeta = document.getElementById('audit-rule-meta');
+      function renderInspector(entry) {
+        const alertEl = document.getElementById('audit-alert');
+        const titleEl = document.getElementById('alert-title');
+        const metaEl = document.getElementById('alert-meta');
+        const ruleEl = document.getElementById('inspector-rule');
         const outEl = document.getElementById('out');
 
-        const statusLabel = entry.status
-          ? `${entry.status} ${entry.statusText || ''}`.trim()
-          : 'NETWORK ERROR';
-        httpPill.textContent = statusLabel;
-        httpPill.className = 'status-pill is-' + entry.kind;
-
-        decisionPill.textContent = entry.decision;
-        decisionPill.className = 'status-pill is-' + entry.kind;
-
-        latencyChip.textContent = typeof entry.latencyMs === 'number' ? `${entry.latencyMs} ms` : '— ms';
-        ruleMeta.textContent = `rule: ${entry.rule || '—'}`;
+        alertEl.className = 'alert-banner is-' + entry.kind;
+        titleEl.textContent = entry.status
+          ? `HTTP ${entry.status} | ${entry.decision}`
+          : `NETWORK ERROR | ${entry.decision}`;
+        metaEl.textContent = `rule: ${entry.rule || '—'} · ${typeof entry.latencyMs === 'number' ? entry.latencyMs + ' ms' : '— ms'}`;
+        ruleEl.textContent = `rule: ${entry.rule || '—'}`;
 
         if (entry.parsed && typeof entry.parsed === 'object') {
           state.lastJsonText = JSON.stringify(entry.parsed, null, 2);
@@ -1306,91 +1389,78 @@
 
         state.lastCurlText = entry.curl;
 
-        outEl.classList.remove('fade-in');
+        outEl.classList.remove('fade-update');
         void outEl.offsetWidth;
-        outEl.classList.add('fade-in');
+        outEl.classList.add('fade-update');
 
-        setPipeline(entry.kind, {
-          method: entry.method,
-          path: entry.path,
-          rule: entry.rule,
-          latencyMs: entry.latencyMs
-        });
+        updateFlow(entry.kind, entry);
       }
 
-      function renderTelemetry() {
+      function renderActivity() {
         document.getElementById('metric-total').textContent = String(state.total);
         document.getElementById('metric-blocked').textContent = String(state.blocked);
         document.getElementById('metric-allowed').textContent = String(state.allowed);
 
-        const list = document.getElementById('history-list');
+        const tbody = document.getElementById('activity-tbody');
         if (state.history.length === 0) {
-          list.innerHTML = '<div class="history-empty">No requests executed in this session yet.</div>';
+          tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No requests run in this session yet.</td></tr>';
           return;
         }
 
-        list.innerHTML = state.history
+        tbody.innerHTML = state.history
           .map((item) => {
-            const cls = item.id === state.selectedId ? 'history-row is-selected' : 'history-row';
-            const statusCls = 'status-pill is-' + item.kind;
-            return `
-              <button type="button" class="${cls}" data-history-id="${item.id}">
-                <span class="history-left">
-                  <span class="${statusCls}">${escHtml(item.status || 'ERR')}</span>
-                  <span>${escHtml(item.decision)}</span>
-                  <span class="history-rule">${escHtml(item.rule || item.scenario)}</span>
-                </span>
-                <span class="history-right">
-                  <span>${escHtml(item.timeStr)}</span>
-                  <span>${typeof item.latencyMs === 'number' ? item.latencyMs + 'ms' : '—'}</span>
-                </span>
-              </button>`;
+            const cls = item.id === state.selectedId ? 'is-clickable is-selected' : 'is-clickable';
+            const statusText = item.status ? `${item.status} ${item.decision}` : 'ERROR';
+            return `<tr class="${cls}" data-history-id="${item.id}">
+              <td>${escHtml(item.timeStr)}</td>
+              <td><code>${escHtml(item.scenario)}</code></td>
+              <td>${escHtml(item.method || '—')}</td>
+              <td>${escHtml(item.rule || '—')}</td>
+              <td><span class="status-text is-${item.kind}">${escHtml(statusText)}</span></td>
+              <td>${typeof item.latencyMs === 'number' ? item.latencyMs + ' ms' : '—'}</td>
+            </tr>`;
           })
           .join('');
 
-        for (const row of list.querySelectorAll('[data-history-id]')) {
+        for (const row of tbody.querySelectorAll('tr[data-history-id]')) {
           row.addEventListener('click', () => {
             const id = Number(row.getAttribute('data-history-id'));
             const found = state.history.find((h) => h.id === id);
             if (found) {
               state.selectedId = id;
-              renderAuditEntry(found);
-              renderTelemetry();
+              renderInspector(found);
+              renderActivity();
             }
           });
         }
       }
 
-      function recordEntry(entry) {
+      function recordRun(entry) {
         state.total += 1;
         if (entry.kind === 'deny') state.blocked += 1;
         if (entry.kind === 'allow') state.allowed += 1;
         state.history.unshift(entry);
-        if (state.history.length > 8) {
-          state.history.length = 8;
-        }
+        if (state.history.length > 8) state.history.length = 8;
         state.selectedId = entry.id;
-        renderAuditEntry(entry);
-        renderTelemetry();
+        renderInspector(entry);
+        renderActivity();
       }
 
       async function runScenario(scenario) {
         const cfg = SCENARIOS[scenario];
         const policy = getPolicy();
         const buttons = Array.from(document.querySelectorAll('button[data-scenario]'));
-        buttons.forEach((b) => {
-          b.disabled = true;
-          b.classList.toggle('is-active', b.getAttribute('data-scenario') === scenario);
+        buttons.forEach((b) => { b.disabled = true; });
+        document.querySelectorAll('.scenario-card').forEach((card) => {
+          card.classList.toggle('is-active', card.getAttribute('data-card') === scenario);
         });
 
-        const httpPill = document.getElementById('http-status-pill');
-        const decisionPill = document.getElementById('decision-pill');
-        httpPill.textContent = 'RUNNING';
-        httpPill.className = 'status-pill';
-        decisionPill.textContent = 'EVALUATING';
-        decisionPill.className = 'status-pill';
+        const alertEl = document.getElementById('audit-alert');
+        alertEl.className = 'alert-banner is-info';
+        document.getElementById('alert-title').textContent = `Running ${scenario}...`;
+        document.getElementById('alert-meta').textContent = 'Waiting for response';
 
-        const curl = buildCurlCommand(scenario, policy);
+        const curl = buildCurl(scenario, policy);
         const start = performance.now();
         const id = Date.now() + Math.random();
         const timeStr = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1410,9 +1480,6 @@
             parsed = null;
           }
 
-          const fallbackStatusText = res.status === 200 ? 'OK' : res.status === 403 ? 'FORBIDDEN' : (res.statusText || '');
-          const statusText = res.statusText || fallbackStatusText;
-
           if (parsed && typeof parsed === 'object') {
             const decision = String(parsed.decision || (res.ok ? 'allow' : 'error')).toUpperCase();
             const kind = (decision.includes('DENY') || res.status === 403)
@@ -1420,15 +1487,14 @@
               : (decision.includes('ALLOW') || res.ok)
                 ? 'allow'
                 : 'err';
-            recordEntry({
+            recordRun({
               id,
               scenario,
               method: parsed.method || (cfg ? cfg.method : ''),
               path: parsed.path || (cfg ? cfg.path : ''),
-              status: res.status,
-              statusText,
-              decision,
               rule: parsed.rule || '',
+              status: res.status,
+              decision,
               kind,
               latencyMs,
               parsed,
@@ -1437,15 +1503,14 @@
               timeStr
             });
           } else {
-            recordEntry({
+            recordRun({
               id,
               scenario,
               method: cfg ? cfg.method : '',
               path: cfg ? cfg.path : '',
+              rule: 'non_json_response',
               status: res.status,
-              statusText,
-              decision: 'NON_JSON',
-              rule: 'unexpected_response',
+              decision: 'ERROR',
               kind: 'err',
               latencyMs,
               parsed: null,
@@ -1461,15 +1526,14 @@
             scenario,
             message: err && err.message ? err.message : String(err)
           };
-          recordEntry({
+          recordRun({
             id,
             scenario,
             method: cfg ? cfg.method : '',
             path: cfg ? cfg.path : '',
-            status: 0,
-            statusText: 'NETWORK ERROR',
-            decision: 'ERROR',
             rule: 'fetch_failed',
+            status: 0,
+            decision: 'ERROR',
             kind: 'err',
             latencyMs,
             parsed: errObj,
@@ -1490,19 +1554,19 @@
           const res = await fetch('/healthz', { cache: 'no-store' });
           const ms = Math.round(performance.now() - start);
           if (res.ok) {
-            dot.className = 'status-dot is-ok';
-            label.textContent = `healthy · ${ms} ms`;
+            dot.className = 'health-dot is-ok';
+            label.textContent = `Healthy · ${ms}ms`;
           } else {
-            dot.className = 'status-dot is-err';
+            dot.className = 'health-dot is-err';
             label.textContent = `/healthz HTTP ${res.status}`;
           }
         } catch (_) {
-          dot.className = 'status-dot is-err';
+          dot.className = 'health-dot is-err';
           label.textContent = '/healthz unreachable';
         }
       }
 
-      async function copyToClipboard(text, btn) {
+      async function copyText(text, btn) {
         if (!text) return;
         const original = btn.textContent;
         let ok = false;
@@ -1535,10 +1599,9 @@
         }
       }
 
-      // Wire events
       for (const key of POLICY_KEYS) {
         const el = document.getElementById('toggle-' + key);
-        if (el) el.addEventListener('change', renderPolicyUI);
+        if (el) el.addEventListener('change', renderPolicy);
       }
 
       for (const btn of document.querySelectorAll('button[data-scenario]')) {
@@ -1546,19 +1609,19 @@
       }
 
       document.getElementById('copy-yaml-btn').addEventListener('click', (e) => {
-        copyToClipboard(state.rawYaml, e.currentTarget);
+        copyText(state.rawYaml, e.currentTarget);
       });
 
       document.getElementById('copy-json-btn').addEventListener('click', (e) => {
-        copyToClipboard(state.lastJsonText, e.currentTarget);
+        copyText(state.lastJsonText, e.currentTarget);
       });
 
       document.getElementById('copy-curl-btn').addEventListener('click', (e) => {
-        const text = state.lastCurlText || buildCurlCommand('public_acl', getPolicy());
-        copyToClipboard(text, e.currentTarget);
+        const text = state.lastCurlText || buildCurl('public_acl', getPolicy());
+        copyText(text, e.currentTarget);
       });
 
-      renderPolicyUI();
+      renderPolicy();
       checkHealth();
     })();
   </script>
