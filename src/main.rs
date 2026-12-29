@@ -17,7 +17,7 @@ struct AppState {
     client: reqwest::Client,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct PolicyConfig {
     #[serde(default = "default_true")]
     block_public_acl: bool,
@@ -27,6 +27,16 @@ struct PolicyConfig {
     block_ransomware_ext: bool,
 }
 
+impl Default for PolicyConfig {
+    fn default() -> Self {
+        Self {
+            block_public_acl: true,
+            require_auth_on_delete: true,
+            block_ransomware_ext: true,
+        }
+    }
+}
+
 fn default_true() -> bool {
     true
 }
@@ -34,6 +44,7 @@ fn default_true() -> bool {
 #[derive(Deserialize)]
 struct SandboxRequest {
     scenario: String, // "public_acl" | "no_auth_delete" | "auth_delete" | "ransomware_put"
+    #[serde(default)]
     policy: PolicyConfig,
 }
 

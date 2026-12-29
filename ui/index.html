@@ -1,23 +1,385 @@
 ﻿<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>BlobBastion Sandbox</title></head>
-<body style="font-family:system-ui;max-width:720px;margin:40px auto;padding:0 16px;">
-  <h2>BlobBastion v0.2.0 Sandbox</h2>
-  <p>Click a scenario to test inline S3 policy enforcement and JSON audit output:</p>
-  <button onclick="runTest('public_acl')">Test Public ACL (expect 403)</button>
-  <button onclick="runTest('no_auth_delete')">Test No-Auth DELETE (expect 403)</button>
-  <button onclick="runTest('auth_delete')">Test Auth DELETE (expect 200/502)</button>
-  <pre id="out" style="background:#111;color:#0f0;padding:16px;margin-top:20px;border-radius:8px;">Ready.</pre>
-  <script>
-    async function runTest(scenario) {
-      const res = await fetch('/sandbox/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scenario })
-      });
-      const data = await res.json();
-      document.getElementById('out').textContent = JSON.stringify(data, null, 2);
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlobBastion v0.2.0 Sandbox</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --brand: #0067c5;
+      --brand-hover: #0054a1;
+      --allow-bg: #ecfdf5;
+      --allow-fg: #047857;
+      --allow-bd: #a7f3d0;
+      --deny-bg: #fef2f2;
+      --deny-fg: #b91c1c;
+      --deny-bd: #fecaca;
+      --warn-bg: #fffbeb;
+      --warn-fg: #b45309;
+      --warn-bd: #fde68a;
     }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 960px;
+      margin: 40px auto;
+      padding: 0 20px 48px;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin: 0 0 6px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .toggle-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      background: #fff;
+      transition: border-color 0.15s ease;
+    }
+    .toggle-item:hover { border-color: #cbd5e1; }
+    .toggle-item input {
+      margin-top: 3px;
+      accent-color: var(--brand);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+    .toggle-title {
+      display: block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .toggle-desc {
+      display: block;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    .yaml-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 8px;
+      min-height: 170px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button {
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+    button.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+    }
+    .badge-allow { background: var(--allow-bg); color: var(--allow-fg); border-color: var(--allow-bd); }
+    .badge-deny { background: var(--deny-bg); color: var(--deny-fg); border-color: var(--deny-bd); }
+    .badge-error { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .out-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px;
+      border-radius: 8px;
+      min-height: 150px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .health-link {
+      font-size: 12.5px;
+      color: var(--brand);
+      text-decoration: none;
+    }
+    .health-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <p class="eyebrow">Inline S3 Security Proxy</p>
+      <h1>BlobBastion v0.2.0 Sandbox</h1>
+      <p class="subtitle">
+        Toggle policy rules below and click any scenario to inspect the live HTTP status, decision, and JSON audit log.
+        <a class="health-link" href="/healthz" target="_blank" rel="noopener">Check /healthz</a>
+      </p>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Policy Toggles</h2>
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <input type="checkbox" id="toggle-block_public_acl" checked>
+            <span>
+              <span class="toggle-title">block_public_acl</span>
+              <span class="toggle-desc">Deny requests with <code>x-amz-acl</code> containing <code>public</code>.</span>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="toggle-require_auth_on_delete" checked>
+            <span>
+              <span class="toggle-title">require_auth_on_delete</span>
+              <span class="toggle-desc">Require a non-empty <code>Authorization</code> header on <code>DELETE</code>.</span>
+            </span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="toggle-block_ransomware_ext" checked>
+            <span>
+              <span class="toggle-title">block_ransomware_ext</span>
+              <span class="toggle-desc">Deny <code>PUT</code> ending in <code>.lockbit</code>, <code>.encrypted</code>, <code>.akira</code>, or <code>.blackcat</code>.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Live YAML Policy Preview</h2>
+        <pre id="yaml-preview" class="yaml-box"></pre>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 16px;">
+      <h2>Run S3 Test Scenarios</h2>
+      <div class="btn-row">
+        <button type="button" data-scenario="public_acl">Test Public ACL</button>
+        <button type="button" data-scenario="no_auth_delete">Test No-Auth DELETE</button>
+        <button type="button" data-scenario="ransomware_put">Test Ransomware PUT (.lockbit)</button>
+        <button type="button" class="primary" data-scenario="auth_delete">Test Auth DELETE</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Audit Output</h2>
+      <div class="status-bar">
+        <span id="status-text">Ready — select a scenario above.</span>
+        <span id="decision-badge" class="badge">IDLE</span>
+      </div>
+      <pre id="out" class="out-box">Ready.</pre>
+    </section>
+  </main>
+
+  <script>
+    const policyKeys = [
+      'block_public_acl',
+      'require_auth_on_delete',
+      'block_ransomware_ext'
+    ];
+
+    function getPolicy() {
+      const policy = {};
+      for (const key of policyKeys) {
+        const el = document.getElementById('toggle-' + key);
+        policy[key] = el ? Boolean(el.checked) : true;
+      }
+      return policy;
+    }
+
+    function renderYamlPreview() {
+      const p = getPolicy();
+      const lines = [
+        'version: "0.2.0"',
+        'mode: ENFORCE',
+        'rules:',
+        `  block_public_acl: ${p.block_public_acl}`,
+        `  require_auth_on_delete: ${p.require_auth_on_delete}`,
+        `  block_ransomware_ext: ${p.block_ransomware_ext}`,
+        '  blocked_extensions:',
+        '    - ".lockbit"',
+        '    - ".encrypted"',
+        '    - ".akira"',
+        '    - ".blackcat"'
+      ];
+      document.getElementById('yaml-preview').textContent = lines.join('\n');
+    }
+
+    function setBadge(label, variant) {
+      const badge = document.getElementById('decision-badge');
+      badge.textContent = label;
+      badge.className = 'badge' + (variant ? ' badge-' + variant : '');
+    }
+
+    async function runTest(scenario) {
+      const statusEl = document.getElementById('status-text');
+      const outEl = document.getElementById('out');
+      const buttons = Array.from(document.querySelectorAll('button[data-scenario]'));
+      const policy = getPolicy();
+
+      buttons.forEach((b) => { b.disabled = true; });
+      statusEl.textContent = `Running scenario "${scenario}"...`;
+      setBadge('PENDING', '');
+
+      try {
+        const res = await fetch('/sandbox/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario, policy })
+        });
+
+        const rawText = await res.text();
+        let parsed = null;
+        try {
+          parsed = rawText ? JSON.parse(rawText) : null;
+        } catch (_) {
+          parsed = null;
+        }
+
+        if (parsed && typeof parsed === 'object') {
+          const decision = String(parsed.decision || (res.ok ? 'allow' : 'error')).toUpperCase();
+          const rule = parsed.rule ? ` | rule: ${parsed.rule}` : '';
+          statusEl.textContent = `HTTP ${res.status} ${res.statusText || ''}${rule}`.trim();
+
+          if (decision.includes('DENY') || res.status === 403) {
+            setBadge(decision, 'deny');
+          } else if (decision.includes('ALLOW') || res.ok) {
+            setBadge(decision, 'allow');
+          } else {
+            setBadge(decision, 'error');
+          }
+
+          outEl.textContent = JSON.stringify(parsed, null, 2);
+        } else {
+          statusEl.textContent = `HTTP ${res.status} ${res.statusText || ''} (non-JSON response)`.trim();
+          setBadge('ERROR', 'error');
+          outEl.textContent = rawText || `Empty response body (HTTP ${res.status})`;
+        }
+      } catch (err) {
+        statusEl.textContent = 'Request failed (network or runtime error)';
+        setBadge('ERROR', 'error');
+        outEl.textContent = JSON.stringify({
+          error: 'fetch_failed',
+          scenario,
+          message: err && err.message ? err.message : String(err)
+        }, null, 2);
+      } finally {
+        buttons.forEach((b) => { b.disabled = false; });
+      }
+    }
+
+    for (const key of policyKeys) {
+      const el = document.getElementById('toggle-' + key);
+      if (el) el.addEventListener('change', renderYamlPreview);
+    }
+
+    for (const btn of document.querySelectorAll('button[data-scenario]')) {
+      btn.addEventListener('click', () => runTest(btn.getAttribute('data-scenario')));
+    }
+
+    renderYamlPreview();
   </script>
 </body>
 </html>
