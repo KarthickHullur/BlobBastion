@@ -1,6 +1,28 @@
-﻿/target/
+﻿# Rust build artifacts
+/target/
+
+# Environment & local secrets
 .env
 .env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+credentials.json
+secrets.*
+
+# Logs & runtime outputs
 *.log
+logs/*.jsonl
+
+# Python artifacts (nested MVP subfolder)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS metadata
 .DS_Store
 Thumbs.db
